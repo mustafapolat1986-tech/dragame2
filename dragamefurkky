@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FurkkyEdits — Ortak Çizim Tahtası & Sohbet</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- MQTT.js (Sıfır Kurulumlu Gerçek Zamanlı Çok Oyunculu Bağlantı) -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overscroll-behavior: none;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .brand-font {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        /* ==================== SPLASH EKRANI ANİMASYONLARI ==================== */
+        @keyframes pulseGlow {
+            0%, 100% {
+                text-shadow: 0 0 25px rgba(99, 102, 241, 0.7), 0 0 60px rgba(168, 85, 247, 0.5);
+                transform: scale(1);
+            }
+            50% {
+                text-shadow: 0 0 40px rgba(99, 102, 241, 1), 0 0 90px rgba(236, 72, 153, 0.8);
+                transform: scale(1.03);
+            }
+        }
+        @keyframes slideUpFade {
+            0% { opacity: 0; transform: translateY(30px) scale(0.92); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes progressFill {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        .furkky-title {
+            animation: slideUpFade 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards, pulseGlow 2.4s ease-in-out infinite 0.7s;
+        }
+        .splash-progress {
+            animation: progressFill 2.5s linear forwards;
+        }
+
+        /* ==================== KAĞIT VE ÇALIŞMA ALANI ==================== */
+        .workspace-bg {
+            background-color: #0f172a;
+            background-image: radial-gradient(#1e293b 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+        }
+        .virtual-paper {
+            background-color: #ffffff;
+            background-image: 
+                linear-gradient(to right, rgba(226, 232, 240, 0.5) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(226, 232, 240, 0.5) 1px, transparent 1px);
+            background-size: 40px 40px;
+            box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.65), 0 0 0 4px rgba(99, 102, 241, 0.35);
+            transform-origin: 0 0;
+        }
+
+        /* İmleç Yumuşak Geçişi */
+        .remote-cursor {
+            transition: transform 0.09s linear;
+            pointer-events: none;
+        }
+
+        /* Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
+
+    <!-- ==================== 1. KOCAMAN FURKKYEDITS AÇILIŞ EKRANI ==================== -->
+    <div id="splash-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-950 flex flex-col items-center justify-center p-6 transition-opacity duration-500">
+        <!-- Arka plan dekoratif ışıklar -->
+        <div class="absolute w-72 h-72 sm:w-96 sm:h-96 bg-indigo-600/25 rounded-full blur-3xl -top-10 -left-10 pointer-events-none"></div>
+        <div class="absolute w-72 h-72 sm:w-96 sm:h-96 bg-fuchsia-600/20 rounded-full blur-3xl -bottom-10 -right-10 pointer-events-none"></div>
+
+        <div class="relative z-10 text-center max-w-4xl w-full">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-indigo-300 text-xs sm:text-sm font-semibold tracking-widest uppercase mb-6 backdrop-blur-md">
+                <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                <span>Çok Oyunculu Çizim Stüdyosu</span>
+            </div>
+
+            <!-- KOCAMAN FURKKYEDITS YAZISI -->
+            <h1 class="furkky-title brand-font font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-white via-indigo-200 to-fuchsia-300 select-none leading-none"
+                style="font-size: clamp(3.2rem, 12vw, 8.5rem);">
+                FurkkyEdits
+            </h1>
+
+            <p class="text-slate-300/80 text-sm sm:text-lg mt-4 font-medium">
+                Ortak tuvalde çiz, keşfet ve arkadaşlarınla sohbet et!
+            </p>
+
+            <!-- Yükleme Çubuğu -->
+            <div class="w-56 sm:w-72 h-1.5 bg-white/10 rounded-full overflow-hidden mx-auto mt-8">
+                <div class="splash-progress h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full"></div>
+            </div>
+
+            <button id="skip-splash-btn" class="mt-6 text-xs text-slate-400 hover:text-white underline underline-offset-4 transition">
+                Hemen Başla →
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 2. KULLANICI ADI VE ODA GİRİŞ EKRANI ==================== -->
+    <div id="login-screen" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-300">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 border border-slate-200">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
+                        <i data-lucide="palette" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="brand-font text-xs font-extrabold uppercase tracking-wider text-indigo-600 block">FurkkyEdits</span>
+                        <h2 class="text-xl font-bold text-slate-900 leading-tight">Oyuna Katıl</h2>
+                    </div>
+                </div>
+            </div>
+
+            <form id="join-form" class="space-y-4">
+                <div>
+                    <label for="username-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Kullanıcı Adın</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i data-lucide="user" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="username-input" required maxlength="18" placeholder="Örn: FurkkyOyuncu" 
+                            class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="room-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600">Oda Kodu</label>
+                        <button type="button" id="random-room-btn" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1">
+                            <i data-lucide="shuffle" class="w-3 h-3"></i> Rastgele Oda
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                            <i data-lucide="hash" class="w-4 h-4"></i>
+                        </span>
+                        <input type="text" id="room-input" maxlength="16" placeholder="Boş bırakırsan 'genel' odaya girersin" 
+                            class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+
+                <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-3 text-center font-medium"></div>
+
+                <button type="submit" id="join-btn" class="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-lg shadow-indigo-200 transition flex items-center justify-center gap-2">
+                    <span>Tahtaya Gir</span>
+                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== 3. ANA OYUN VE ÇİZİM EKRANI ==================== -->
+    <div id="app-container" class="hidden flex-1 flex flex-col h-full w-full relative overflow-hidden">
+        
+        <!-- Üst Menü Çubuğu (Header) -->
+        <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 sm:px-5 py-2 flex items-center justify-between z-30 shrink-0 text-white">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white flex items-center justify-center shadow-md">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="brand-font font-extrabold text-sm sm:text-base tracking-tight text-white">FurkkyEdits</span>
+                        <button id="copy-room-btn" title="Oda kodunu kopyala" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 border border-indigo-400/30 transition">
+                            <span>Oda: <strong id="display-room-code" class="text-white">genel</strong></span>
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sağ Üst Kontroller -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- Bağlantı Durumu ve Çevrimiçi Kişi -->
+                <div id="connection-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+                    <span id="conn-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="online-count">1</span>
+                    <span class="hidden sm:inline">Kişi</span>
+                </div>
+
+                <!-- Sohbet Aç/Kapa Butonu -->
+                <button id="toggle-chat-btn" class="relative px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs font-semibold border border-slate-700">
+                    <i data-lucide="message-square" class="w-4 h-4 text-indigo-400"></i>
+                    <span class="hidden md:inline">Sohbet</span>
+                    <span id="unread-badge" class="hidden absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold shadow">0</span>
+                </button>
+
+                <!-- Çıkış -->
+                <button id="leave-room-btn" title="Odadan Ayrıl" class="p-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Orta Çalışma Alanı: Geniş Kağıt + Sohbet -->
+        <div class="flex-1 flex relative overflow-hidden">
+            
+            <!-- Viewport (Kamera Penceresi) -->
+            <main id="viewport" class="flex-1 relative overflow-hidden workspace-bg touch-none">
+                
+                <!-- Üst Sol Bilgi & Mod Göstergesi -->
+                <div class="absolute top-3 left-3 z-20 flex items-center gap-2 pointer-events-none">
+                    <div id="mode-indicator" class="px-3 py-1.5 rounded-xl bg-slate-900/85 backdrop-blur-md border border-slate-700/80 text-white text-xs font-semibold flex items-center gap-2 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                        <span id="mode-indicator-text">Çizme Modu Aktif</span>
+                    </div>
+                </div>
+
+                <!-- Üst Sağ Yakınlaştırma (Zoom) Kontrolleri -->
+                <div class="absolute top-3 right-3 z-20 flex items-center gap-1 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-2xl shadow-xl text-white">
+                    <button id="zoom-out-btn" title="Ekranı Küçült (-)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
+                        <i data-lucide="zoom-out" class="w-4 h-4"></i>
+                    </button>
+                    <button id="zoom-reset-btn" title="Ekranı Ortala ve Sıfırla (%100)" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-800 text-xs font-bold min-w-[54px] text-center transition">
+                        <span id="zoom-level-text">100%</span>
+                    </button>
+                    <button id="zoom-in-btn" title="Ekranı Büyüt (+)" class="p-2 rounded-xl hover:bg-slate-800 active:scale-95 transition">
+                        <i data-lucide="zoom-in" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Dönüştürülebilir Büyük Sanal Kağıt Katmanı (2400 x 1600 px) -->
+                <div id="paper-transform-layer" class="virtual-paper absolute top-0 left-0 rounded-2xl" style="width: 2400px; height: 1600px;">
+                    <canvas id="whiteboard-canvas" width="2400" height="1600" class="block w-full h-full rounded-2xl"></canvas>
+                    <!-- Diğer Oyuncuların Canlı İmleçleri -->
+                    <div id="cursors-layer" class="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl"></div>
+                </div>
+
+                <!-- ALT YÜZEN ARAÇ ÇUBUĞU (Mod Seçici + Kalem Araçları) -->
+                <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+                    <div class="bg-slate-900/95 backdrop-blur-xl border border-slate-700/90 shadow-2xl rounded-2xl p-2 flex items-center gap-2 overflow-x-auto text-white">
+                        
+                        <!-- ANA MOD DEĞİŞTİRİCİ: ÇİZME MODU vs FARE MODU -->
+                        <div class="flex items-center bg-slate-800 p-1 rounded-xl shrink-0 border border-slate-700">
+                            <button id="mode-draw-btn" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                                <span>Çizme Modu</span>
+                            </button>
+                            <button id="mode-pan-btn" class="px-3 py-2 rounded-lg text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition">
+                                <i data-lucide="hand" class="w-4 h-4"></i>
+                                <span>Fare Modu</span>
+                            </button>
+                        </div>
+
+                        <div class="h-7 w-px bg-slate-700 shrink-0"></div>
+
+                        <!-- Çizim Araçları Grubu (Fare Modunda soluklaşır) -->
+                        <div id="drawing-tools-group" class="flex items-center gap-2 shrink-0 transition-opacity duration-200">
+                            
+                            <!-- Kalem / Silgi -->
+                            <div class="flex items-center bg-slate-800 p-1 rounded-xl shrink-0">
+                                <button id="tool-pen" title="Kalem" class="p-2 rounded-lg bg-slate-700 text-indigo-400 shadow-sm transition">
+                                    <i data-lucide="pen" class="w-4 h-4"></i>
+                                </button>
+                                <button id="tool-eraser" title="Silgi" class="p-2 rounded-lg text-slate-400 hover:text-white transition">
+                                    <i data-lucide="eraser" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <!-- Renk Paleti -->
+                            <div class="flex items-center gap-1.5 shrink-0 px-1">
+                                <button data-color="#0f172a" class="color-btn w-6 h-6 rounded-full bg-slate-950 border border-slate-500 ring-2 ring-offset-2 ring-offset-slate-900 ring-indigo-400 scale-110 transition" title="Siyah"></button>
+                                <button data-color="#ef4444" class="color-btn w-6 h-6 rounded-full bg-red-500 hover:scale-110 transition" title="Kırmızı"></button>
+                                <button data-color="#3b82f6" class="color-btn w-6 h-6 rounded-full bg-blue-500 hover:scale-110 transition" title="Mavi"></button>
+                                <button data-color="#10b981" class="color-btn w-6 h-6 rounded-full bg-emerald-500 hover:scale-110 transition" title="Yeşil"></button>
+                                <button data-color="#f59e0b" class="color-btn w-6 h-6 rounded-full bg-amber-500 hover:scale-110 transition" title="Sarı/Turuncu"></button>
+                                <button data-color="#a855f7" class="color-btn w-6 h-6 rounded-full bg-purple-500 hover:scale-110 transition" title="Mor"></button>
+                                
+                                <!-- Özel Renk -->
+                                <label title="Özel Renk" class="relative w-6 h-6 rounded-full overflow-hidden cursor-pointer border border-slate-400 bg-gradient-to-tr from-pink-500 via-yellow-400 to-cyan-400 hover:scale-110 transition">
+                                    <input type="color" id="custom-color-picker" value="#0f172a" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                                </label>
+                            </div>
+
+                            <!-- Kalem Kalınlığı -->
+                            <div class="flex items-center gap-2 px-1.5 shrink-0">
+                                <span id="brush-size-preview" class="w-3 h-3 rounded-full bg-white inline-block"></span>
+                                <input type="range" id="brush-size" min="2" max="32" value="5" title="Kalem Kalınlığı" class="w-16 sm:w-20 accent-indigo-500 cursor-pointer">
+                            </div>
+
+                            <div class="h-7 w-px bg-slate-700 shrink-0"></div>
+
+                            <!-- Kaydet ve Temizle -->
+                            <button id="download-btn" title="Çizimi PNG İndir" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                            </button>
+                            <button id="clear-board-btn" title="Tahtayı Temizle" class="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Sağ Yan Panel: Küçük Canlı Sohbet & Odadakiler -->
+            <aside id="chat-sidebar" class="w-full sm:w-80 bg-white border-l border-slate-200 flex flex-col z-30 absolute sm:relative inset-y-0 right-0 transition-transform duration-300 translate-x-full shadow-2xl sm:shadow-none">
+                
+                <!-- Sohbet Başlığı -->
+                <div class="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="messages-square" class="w-4 h-4 text-indigo-600"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Oda Sohbeti</span>
+                    </div>
+                    <button id="close-chat-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- Odadaki Kişiler -->
+                <div class="px-3 py-2 border-b border-slate-100 bg-white">
+                    <div id="users-list" class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto"></div>
+                </div>
+
+                <!-- Mesajlar -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/60">
+                    <div class="text-center text-[11px] text-slate-400 my-2">
+                        FurkkyEdits sohbetine hoş geldin!
+                    </div>
+                </div>
+
+                <!-- Mesaj Gönder -->
+                <form id="chat-form" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+                    <input type="text" id="chat-input" maxlength="200" placeholder="Mesajını yaz..." autocomplete="off"
+                        class="flex-1 px-3.5 py-2.5 bg-slate-100 border border-transparent focus:border-indigo-400 focus:bg-white rounded-xl text-sm focus:outline-none transition">
+                    <button type="submit" class="p-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition shrink-0">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </aside>
+
+        </div>
+    </div>
+
+    <!-- Tahtayı Temizle Onay Penceresi -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100">
+            <div class="w-11 h-11 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-1">Tüm Tahtayı Temizle?</h3>
+            <p class="text-sm text-slate-500 mb-5">Bu işlem odadaki <strong>herkesin</strong> çizimlerini silecektir.</p>
+            <div class="flex items-center justify-end gap-2">
+                <button id="cancel-clear-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Vazgeç</button>
+                <button id="confirm-clear-btn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow transition">Evet, Temizle</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bildirim Kutusu (Toast) -->
+    <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+        <div id="toast-text" class="bg-slate-900/95 border border-slate-700 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl"></div>
+    </div>
+
+    <!-- ==================== UYGULAMA VE ÇOK OYUNCULU AĞ MANTIĞI ==================== -->
+    <script>
+        lucide.createIcons();
+
+        // ==================== 1. SPLASH EKRANI GEÇİŞİ ====================
+        const splashScreen = document.getElementById('splash-screen');
+        const loginScreen = document.getElementById('login-screen');
+        let splashDismissed = false;
+
+        function finishSplash() {
+            if (splashDismissed) return;
+            splashDismissed = true;
+            splashScreen.classList.add('opacity-0');
+            setTimeout(() => {
+                splashScreen.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+            }, 450);
+        }
+
+        // 2.6 saniye sonra otomatik giriş ekranına geç veya butona basınca hemen geç
+        setTimeout(finishSplash, 2600);
+        document.getElementById('skip-splash-btn').addEventListener('click', finishSplash);
+
+        // ==================== 2. DURUM DEĞİŞKENLERİ ====================
+        const PAPER_WIDTH = 2400;
+        const PAPER_HEIGHT = 1600;
+
+        const clientId = 'fe_' + Math.random().toString(36).substring(2, 10);
+        const AVATAR_COLORS = ['#ef4444', '#f97316', '#eab308', '#10b981', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
+        const userColor = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+
+        let username = '';
+        let roomCode = 'genel';
+        let mqttClient = null;
+        let activeUsers = new Map(); // clientId -> { username, color, x, y, lastSeen }
+        let strokeHistory = []; // Yeni gelenlere senkronize etmek veya yeniden çizmek için
+
+        // Modlar: 'draw' (Çizme Modu) veya 'pan' (Fare / Gezinme Modu)
+        let interactionMode = 'draw';
+        let currentTool = 'pen'; // 'pen' veya 'eraser'
+        let brushColor = '#0f172a';
+        let brushSize = 5;
+
+        // Kamera (Pan & Zoom) Durumu
+        let camX = 0;
+        let camY = 0;
+        let camScale = 1;
+        const MIN_ZOOM = 0.25;
+        const MAX_ZOOM = 3.0;
+
+        // Çizim & Sürükleme Durumu
+        let isDrawing = false;
+        let isPanning = false;
+        let panStartScreenX = 0;
+        let panStartScreenY = 0;
+        let panStartCamX = 0;
+        let panStartCamY = 0;
+        let currentStrokePoints = [];
+        let lastCursorPublish = 0;
+
+        // Tablet Pinch-to-Zoom (İki parmakla büyütme/küçültme)
+        let initialPinchDist = null;
+        let initialPinchScale = 1;
+
+        // Sohbet
+        let isChatOpen = window.innerWidth >= 768;
+        let unreadCount = 0;
+
+        // DOM Elemanları
+        const viewport = document.getElementById('viewport');
+        const paperLayer = document.getElementById('paper-transform-layer');
+        const canvas = document.getElementById('whiteboard-canvas');
+        const ctx = canvas.getContext('2d');
+        const cursorsLayer = document.getElementById('cursors-layer');
+
+        // ==================== YARDIMCI FONKSİYONLAR ====================
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-text').textContent = msg;
+            box.classList.remove('opacity-0', '-translate-y-2');
+            box.classList.add('opacity-100', 'translate-y-0');
+            setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', '-translate-y-2');
+            }, 2400);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ==================== 3. KAMERA VE ZOOM KONTROLLERİ ====================
+        function updatePaperTransform() {
+            paperLayer.style.transform = `translate(${camX}px, ${camY}px) scale(${camScale})`;
+            document.getElementById('zoom-level-text').textContent = `${Math.round(camScale * 100)}%`;
+        }
+
+        function centerPaper() {
+            const vw = viewport.clientWidth;
+            const vh = viewport.clientHeight;
+            // Tablette kağıdın rahat görünmesi için başlangıç ölçeği
+            camScale = vw < 768 ? 0.55 : 0.85;
+            camX = (vw - PAPER_WIDTH * camScale) / 2;
+            camY = (vh - PAPER_HEIGHT * camScale) / 2;
+            updatePaperTransform();
+        }
+
+        function zoomAtPoint(newScale, centerX, centerY) {
+            newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newScale));
+            const ratio = newScale / camScale;
+            camX = centerX - (centerX - camX) * ratio;
+            camY = centerY - (centerY - camY) * ratio;
+            camScale = newScale;
+            updatePaperTransform();
+        }
+
+        document.getElementById('zoom-in-btn').addEventListener('click', () => {
+            const rect = viewport.getBoundingClientRect();
+            zoomAtPoint(camScale + 0.2, rect.width / 2, rect.height / 2);
+        });
+
+        document.getElementById('zoom-out-btn').addEventListener('click', () => {
+            const rect = viewport.getBoundingClientRect();
+            zoomAtPoint(camScale - 0.2, rect.width / 2, rect.height / 2);
+        });
+
+        document.getElementById('zoom-reset-btn').addEventListener('click', () => {
+            const rect = viewport.getBoundingClientRect();
+            camScale = 1;
+            camX = (rect.width - PAPER_WIDTH) / 2;
+            camY = (rect.height - PAPER_HEIGHT) / 2;
+            updatePaperTransform();
+            showToast("Ekran %100 ortalandı");
+        });
+
+        // Fare tekerleği ile yakınlaştır/uzaklaştır
+        viewport.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = viewport.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            const delta = e.deltaY < 0 ? 0.12 : -0.12;
+            zoomAtPoint(camScale + delta, mouseX, mouseY);
+        }, { passive: false });
+
+        // ==================== 4. ÇİZME MODU vs FARE MODU GEÇİŞİ ====================
+        const modeDrawBtn = document.getElementById('mode-draw-btn');
+        const modePanBtn = document.getElementById('mode-pan-btn');
+        const drawingToolsGroup = document.getElementById('drawing-tools-group');
+        const modeIndicatorText = document.getElementById('mode-indicator-text');
+
+        function setInteractionMode(mode) {
+            interactionMode = mode;
+            isDrawing = false;
+            isPanning = false;
+
+            if (mode === 'draw') {
+                modeDrawBtn.className = "px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition";
+                modePanBtn.className = "px-3 py-2 rounded-lg text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition";
+                drawingToolsGroup.classList.remove('opacity-40', 'pointer-events-none');
+                viewport.style.cursor = 'crosshair';
+                modeIndicatorText.textContent = "Çizme Modu Aktif";
+            } else {
+                modePanBtn.className = "px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-md flex items-center gap-1.5 transition";
+                modeDrawBtn.className = "px-3 py-2 rounded-lg text-slate-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition";
+                drawingToolsGroup.classList.add('opacity-40', 'pointer-events-none');
+                viewport.style.cursor = 'grab';
+                modeIndicatorText.textContent = "Fare Modu: Sürükle ve Etrafa Bak";
+            }
+        }
+
+        modeDrawBtn.addEventListener('click', () => setInteractionMode('draw'));
+        modePanBtn.addEventListener('click', () => setInteractionMode('pan'));
+
+        // ==================== 5. KOORDİNAT DÖNÜŞÜMÜ VE ÇİZİM MOTORU ====================
+        function screenToPaperCoords(clientX, clientY) {
+            const rect = viewport.getBoundingClientRect();
+            const sx = clientX - rect.left;
+            const sy = clientY - rect.top;
+            return {
+                x: (sx - camX) / camScale,
+                y: (sy - camY) / camScale
+            };
+        }
+
+        function drawStroke(stroke) {
+            if (!stroke.points || stroke.points.length === 0) return;
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = stroke.size || 5;
+
+            if (stroke.tool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.strokeStyle = 'rgba(0,0,0,1)';
+            } else {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = stroke.color || '#0f172a';
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+            if (stroke.points.length === 1) {
+                ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+            } else {
+                for (let i = 1; i < stroke.points.length; i++) {
+                    ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                }
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function handlePointerDown(clientX, clientY, isMiddleOrRightBtn = false) {
+            // Fare modundaysa veya sağ/orta tuşla basıldıysa -> Etrafa Bak (Pan)
+            if (interactionMode === 'pan' || isMiddleOrRightBtn) {
+                isPanning = true;
+                panStartScreenX = clientX;
+                panStartScreenY = clientY;
+                panStartCamX = camX;
+                panStartCamY = camY;
+                viewport.style.cursor = 'grabbing';
+                return;
+            }
+
+            // Çizme Modu
+            const pt = screenToPaperCoords(clientX, clientY);
+            if (pt.x < 0 || pt.x > PAPER_WIDTH || pt.y < 0 || pt.y > PAPER_HEIGHT) return;
+
+            isDrawing = true;
+            currentStrokePoints = [pt];
+            drawStroke({
+                tool: currentTool,
+                color: brushColor,
+                size: brushSize,
+                points: [pt]
+            });
+        }
+
+        function handlePointerMove(clientX, clientY) {
+            const pt = screenToPaperCoords(clientX, clientY);
+
+            // Canlı imleç konumunu yayınla (saniyede ~12 kez)
+            const now = Date.now();
+            if (now - lastCursorPublish > 80) {
+                lastCursorPublish = now;
+                publishPresence(pt.x, pt.y);
+            }
+
+            // Kamera kaydırma (Fare Modu)
+            if (isPanning) {
+                camX = panStartCamX + (clientX - panStartScreenX);
+                camY = panStartCamY + (clientY - panStartScreenY);
+                updatePaperTransform();
+                return;
+            }
+
+            // Çizim devam ediyorsa
+            if (!isDrawing) return;
+
+            const clampedPt = {
+                x: Math.max(0, Math.min(PAPER_WIDTH, pt.x)),
+                y: Math.max(0, Math.min(PAPER_HEIGHT, pt.y))
+            };
+            const prevPt = currentStrokePoints[currentStrokePoints.length - 1];
+            currentStrokePoints.push(clampedPt);
+
+            drawStroke({
+                tool: currentTool,
+                color: brushColor,
+                size: brushSize,
+                points: [prevPt, clampedPt]
+            });
+        }
+
+        function handlePointerUp() {
+            if (isPanning) {
+                isPanning = false;
+                viewport.style.cursor = interactionMode === 'pan' ? 'grab' : 'crosshair';
+            }
+
+            if (isDrawing) {
+                isDrawing = false;
+                if (currentStrokePoints.length > 0) {
+                    const strokeData = {
+                        sender: clientId,
+                        tool: currentTool,
+                        color: brushColor,
+                        size: Number(brushSize),
+                        points: currentStrokePoints
+                    };
+                    strokeHistory.push(strokeData);
+                    if (strokeHistory.length > 400) strokeHistory.shift();
+                    publishMessage('stroke', strokeData);
+                }
+                currentStrokePoints = [];
+            }
+        }
+
+        // Fare (Mouse) Dinleyicileri
+        viewport.addEventListener('mousedown', (e) => {
+            handlePointerDown(e.clientX, e.clientY, e.button === 1 || e.button === 2);
+        });
+        window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+        window.addEventListener('mouseup', handlePointerUp);
+        viewport.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Dokunmatik (Tablet / Mobil) Dinleyicileri + İki Parmak Pinch-to-Zoom
+        viewport.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 2) {
+                // İki parmak dokunuşu: Yakınlaştırma/Uzaklaştırma başlat
+                isDrawing = false;
+                isPanning = false;
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                initialPinchDist = Math.hypot(dx, dy);
+                initialPinchScale = camScale;
+                return;
+            }
+            if (e.touches.length === 1) {
+                handlePointerDown(e.touches[0].clientX, e.touches[0].clientY, false);
+            }
+        }, { passive: false });
+
+        viewport.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 2 && initialPinchDist) {
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const dist = Math.hypot(dx, dy);
+                const rect = viewport.getBoundingClientRect();
+                const midX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
+                const midY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+                const targetScale = initialPinchScale * (dist / initialPinchDist);
+                zoomAtPoint(targetScale, midX, midY);
+                return;
+            }
+            if (e.touches.length === 1) {
+                handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        viewport.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) {
+                initialPinchDist = null;
+            }
+            if (e.touches.length === 0) {
+                handlePointerUp();
+            }
+        });
+
+        // ==================== 6. KALEM, RENK, SİLGİ VE İNDİRME ARAÇLARI ====================
+        const toolPenBtn = document.getElementById('tool-pen');
+        const toolEraserBtn = document.getElementById('tool-eraser');
+        const brushPreview = document.getElementById('brush-size-preview');
+
+        function selectDrawingTool(tool) {
+            currentTool = tool;
+            setInteractionMode('draw');
+            if (tool === 'pen') {
+                toolPenBtn.className = "p-2 rounded-lg bg-slate-700 text-indigo-400 shadow-sm transition";
+                toolEraserBtn.className = "p-2 rounded-lg text-slate-400 hover:text-white transition";
+            } else {
+                toolEraserBtn.className = "p-2 rounded-lg bg-slate-700 text-indigo-400 shadow-sm transition";
+                toolPenBtn.className = "p-2 rounded-lg text-slate-400 hover:text-white transition";
+            }
+        }
+
+        toolPenBtn.addEventListener('click', () => selectDrawingTool('pen'));
+        toolEraserBtn.addEventListener('click', () => selectDrawingTool('eraser'));
+
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectDrawingTool('pen');
+                brushColor = btn.dataset.color;
+                brushPreview.style.backgroundColor = brushColor === '#0f172a' ? '#ffffff' : brushColor;
+
+                document.querySelectorAll('.color-btn').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-offset-2', 'ring-offset-slate-900', 'ring-indigo-400', 'scale-110');
+                });
+                btn.classList.add('ring-2', 'ring-offset-2', 'ring-offset-slate-900', 'ring-indigo-400', 'scale-110');
+            });
+        });
+
+        document.getElementById('custom-color-picker').addEventListener('input', (e) => {
+            selectDrawingTool('pen');
+            brushColor = e.target.value;
+            brushPreview.style.backgroundColor = brushColor;
+        });
+
+        document.getElementById('brush-size').addEventListener('input', (e) => {
+            brushSize = e.target.value;
+            const visualSize = Math.max(4, Math.min(20, brushSize));
+            brushPreview.style.width = `${visualSize}px`;
+            brushPreview.style.height = `${visualSize}px`;
+        });
+
+        // PNG İndirme
+        document.getElementById('download-btn').addEventListener('click', () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = PAPER_WIDTH;
+            tempCanvas.height = PAPER_HEIGHT;
+            const tCtx = tempCanvas.getContext('2d');
+            tCtx.fillStyle = '#ffffff';
+            tCtx.fillRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            tCtx.drawImage(canvas, 0, 0);
+
+            const link = document.createElement('a');
+            link.download = `FurkkyEdits-${roomCode}-${Date.now()}.png`;
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+            showToast("Çizim PNG olarak kaydedildi!");
+        });
+
+        // Tahtayı Temizle
+        const confirmModal = document.getElementById('confirm-modal');
+        document.getElementById('clear-board-btn').addEventListener('click', () => confirmModal.classList.remove('hidden'));
+        document.getElementById('cancel-clear-btn').addEventListener('click', () => confirmModal.classList.add('hidden'));
+        document.getElementById('confirm-clear-btn').addEventListener('click', () => {
+            confirmModal.classList.add('hidden');
+            ctx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            strokeHistory = [];
+            publishMessage('clear', { sender: clientId });
+            showToast("Tahta temizlendi!");
+        });
+
+        // ==================== 7. GİRİŞ VE ÇOK OYUNCULU BAĞLANTI (MQTT) ====================
+        document.getElementById('random-room-btn').addEventListener('click', () => {
+            document.getElementById('room-input').value = 'oda-' + Math.random().toString(36).substring(2, 6);
+        });
+
+        document.getElementById('join-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nameVal = document.getElementById('username-input').value.trim();
+            let roomVal = document.getElementById('room-input').value.trim().toLowerCase().replace(/[^a-z0-9-_ğüşıöç]/g, '');
+
+            if (!nameVal) {
+                const err = document.getElementById('login-error');
+                err.textContent = "Lütfen bir kullanıcı adı yazın!";
+                err.classList.remove('hidden');
+                return;
+            }
+            if (!roomVal) roomVal = 'genel';
+
+            username = nameVal;
+            roomCode = roomVal;
+
+            document.getElementById('display-room-code').textContent = roomCode;
+            loginScreen.classList.add('hidden');
+            document.getElementById('app-container').classList.remove('hidden');
+
+            centerPaper();
+            setInteractionMode('draw');
+            updateChatSidebar();
+            connectMultiplayer();
+            showToast(`"${roomCode}" odasına hoş geldin, ${username}!`);
+        });
+
+        document.getElementById('copy-room-btn').addEventListener('click', () => {
+            const temp = document.createElement('input');
+            temp.value = roomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Oda kodu kopyalandı: ${roomCode}`);
+            } catch (e) {}
+            document.body.removeChild(temp);
+        });
+
+        document.getElementById('leave-room-btn').addEventListener('click', () => {
+            if (mqttClient) {
+                mqttClient.end();
+                mqttClient = null;
+            }
+            activeUsers.clear();
+            cursorsLayer.innerHTML = '';
+            strokeHistory = [];
+            ctx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+            document.getElementById('app-container').classList.add('hidden');
+            loginScreen.classList.remove('hidden');
+        });
+
+        function connectMultiplayer() {
+            const topic = `furkkyedits/whiteboard/v1/${roomCode}`;
+            activeUsers.set(clientId, { username, color: userColor, x: PAPER_WIDTH / 2, y: PAPER_HEIGHT / 2, lastSeen: Date.now() });
+            renderUsersAndCursors();
+
+            try {
+                mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+                    clientId: clientId,
+                    clean: true,
+                    connectTimeout: 5000,
+                    reconnectPeriod: 3000
+                });
+
+                mqttClient.on('connect', () => {
+                    document.getElementById('conn-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                    mqttClient.subscribe(topic, () => {
+                        publishPresence(PAPER_WIDTH / 2, PAPER_HEIGHT / 2);
+                        // Odadaki diğerlerinden mevcut çizimleri iste
+                        publishMessage('sync_req', { sender: clientId });
+                    });
+                });
+
+                mqttClient.on('offline', () => {
+                    document.getElementById('conn-dot').className = 'w-2 h-2 rounded-full bg-amber-400';
+                });
+
+                mqttClient.on('message', (t, payload) => {
+                    try {
+                        const msg = JSON.parse(payload.toString());
+                        if (!msg || msg.sender === clientId) return;
+
+                        if (msg.type === 'stroke') {
+                            drawStroke(msg.data);
+                            strokeHistory.push(msg.data);
+                        } else if (msg.type === 'clear') {
+                            ctx.clearRect(0, 0, PAPER_WIDTH, PAPER_HEIGHT);
+                            strokeHistory = [];
+                            showToast("Biri tahtayı temizledi!");
+                        } else if (msg.type === 'chat') {
+                            appendChatMessage(msg.data, false);
+                            if (!isChatOpen) {
+                                unreadCount++;
+                                const badge = document.getElementById('unread-badge');
+                                badge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+                                badge.classList.remove('hidden');
+                            }
+                        } else if (msg.type === 'presence') {
+                            activeUsers.set(msg.sender, {
+                                username: msg.data.username,
+                                color: msg.data.color,
+                                x: msg.data.x,
+                                y: msg.data.y,
+                                lastSeen: Date.now()
+                            });
+                            renderUsersAndCursors();
+                        } else if (msg.type === 'sync_req' && strokeHistory.length > 0) {
+                            // Yeni katılan kişiye son çizimleri gönder
+                            publishMessage('sync_res', { target: msg.sender, strokes: strokeHistory.slice(-120) });
+                        } else if (msg.type === 'sync_res' && msg.data.target === clientId && strokeHistory.length === 0) {
+                            msg.data.strokes.forEach(s => {
+                                drawStroke(s);
+                                strokeHistory.push(s);
+                            });
+                        }
+                    } catch (err) {}
+                });
+            } catch (err) {
+                console.warn("Çevrimdışı modda çalışıyor:", err);
+            }
+
+            // Periyodik varlık bildirimi ve ayrılanları temizleme
+            setInterval(() => {
+                if (!username) return;
+                publishPresence(null, null);
+                const now = Date.now();
+                let changed = false;
+                activeUsers.forEach((val, key) => {
+                    if (key !== clientId && now - val.lastSeen > 18000) {
+                        activeUsers.delete(key);
+                        changed = true;
+                    }
+                });
+                if (changed) renderUsersAndCursors();
+            }, 5000);
+        }
+
+        function publishMessage(type, data) {
+            if (!mqttClient || !mqttClient.connected) return;
+            const topic = `furkkyedits/whiteboard/v1/${roomCode}`;
+            mqttClient.publish(topic, JSON.stringify({
+                type,
+                sender: clientId,
+                data
+            }));
+        }
+
+        let lastPosX = PAPER_WIDTH / 2;
+        let lastPosY = PAPER_HEIGHT / 2;
+        function publishPresence(x, y) {
+            if (x !== null) lastPosX = x;
+            if (y !== null) lastPosY = y;
+            activeUsers.set(clientId, { username, color: userColor, x: lastPosX, y: lastPosY, lastSeen: Date.now() });
+            publishMessage('presence', { username, color: userColor, x: lastPosX, y: lastPosY });
+        }
+
+        function renderUsersAndCursors() {
+            document.getElementById('online-count').textContent = activeUsers.size;
+
+            const usersList = document.getElementById('users-list');
+            usersList.innerHTML = '';
+            activeUsers.forEach((u, id) => {
+                const badge = document.createElement('span');
+                badge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full" style="background-color:${u.color}"></span><span>${escapeHtml(u.username)}${id === clientId ? ' (Sen)' : ''}</span>`;
+                usersList.appendChild(badge);
+            });
+
+            // Uzak imleçleri güncelle
+            const activeIds = new Set();
+            activeUsers.forEach((u, id) => {
+                if (id === clientId) return;
+                activeIds.add(id);
+
+                let el = document.getElementById(`cursor-${id}`);
+                if (!el) {
+                    el = document.createElement('div');
+                    el.id = `cursor-${id}`;
+                    el.className = 'remote-cursor absolute top-0 left-0 flex items-start gap-1 z-20';
+                    el.innerHTML = `
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="${u.color}" stroke="#ffffff" stroke-width="2">
+                            <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path>
+                        </svg>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold text-white shadow mt-3 whitespace-nowrap" style="background-color:${u.color}">
+                            ${escapeHtml(u.username)}
+                        </span>
+                    `;
+                    cursorsLayer.appendChild(el);
+                }
+                el.style.transform = `translate(${u.x}px, ${u.y}px)`;
+            });
+
+            Array.from(cursorsLayer.children).forEach(child => {
+                const uid = child.id.replace('cursor-', '');
+                if (!activeIds.has(uid)) child.remove();
+            });
+        }
+
+        // ==================== 8. KÜÇÜK CANLI SOHBET ====================
+        function updateChatSidebar() {
+            const sidebar = document.getElementById('chat-sidebar');
+            const badge = document.getElementById('unread-badge');
+            if (isChatOpen) {
+                sidebar.classList.remove('translate-x-full');
+                sidebar.classList.add('translate-x-0');
+                unreadCount = 0;
+                badge.classList.add('hidden');
+            } else {
+                sidebar.classList.remove('translate-x-0');
+                sidebar.classList.add('translate-x-full');
+            }
+        }
+
+        document.getElementById('toggle-chat-btn').addEventListener('click', () => {
+            isChatOpen = !isChatOpen;
+            updateChatSidebar();
+        });
+        document.getElementById('close-chat-btn').addEventListener('click', () => {
+            isChatOpen = false;
+            updateChatSidebar();
+        });
+
+        document.getElementById('chat-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+
+            const msgData = {
+                username,
+                color: userColor,
+                text,
+                time: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+            };
+            appendChatMessage(msgData, true);
+            publishMessage('chat', msgData);
+        });
+
+        function appendChatMessage(msg, isMine) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+            wrapper.innerHTML = `
+                <div class="flex items-center gap-1.5 mb-0.5 px-1">
+                    <span class="text-[11px] font-bold" style="color:${msg.color || '#4f46e5'}">${escapeHtml(msg.username)}</span>
+                    <span class="text-[10px] text-slate-400">${msg.time || ''}</span>
+                </div>
+                <div class="max-w-[85%] px-3 py-2 rounded-2xl text-xs sm:text-sm break-words shadow-2xs ${
+                    isMine ? 'bg-indigo-600 text-white rounded-tr-xs' : 'bg-white border border-slate-200 text-slate-800 rounded-tl-xs'
+                }">
+                    ${escapeHtml(msg.text)}
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+    </script>
+</body>
+</html>
